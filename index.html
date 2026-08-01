@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>CPA Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0F1117;color:#E6EDF3;min-height:100vh;}
+.app{display:flex;min-height:100vh;}
+.sidebar{width:260px;min-width:260px;background:#161B22;border-right:1px solid #21262D;padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:fixed;top:0;left:-260px;height:100vh;z-index:1000;transition:left 0.3s;overflow-y:auto;}
+.sidebar.open{left:0;}
+.sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:999;}
+.sb-overlay.show{display:block;}
+.sidebar h2{color:#58A6FF;font-size:1.2rem;margin-bottom:4px;}
+.sb-info{font-size:0.78rem;color:#8B949E;margin-bottom:6px;}
+.nav-btn{background:transparent;border:1px solid #21262D;color:#E6EDF3;padding:9px 14px;border-radius:8px;width:100%;text-align:left;cursor:pointer;font-size:0.85rem;transition:all 0.2s;margin-bottom:2px;}
+.nav-btn:hover,.nav-btn.active{background:#1F4E79;border-color:#58A6FF;color:#58A6FF;}
+.sb-phase{background:#0D1B2A;border:1px solid #2E75B6;border-radius:8px;padding:10px;margin-top:8px;font-size:0.8rem;}
+.main{flex:1;padding:14px;min-height:100vh;}
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;background:#161B22;border-radius:10px;padding:9px 14px;}
+.menu-btn{background:none;border:none;color:#E6EDF3;font-size:1.5rem;cursor:pointer;}
+.topbar-title{font-size:0.95rem;color:#58A6FF;font-weight:600;}
+.topbar-time{font-size:0.72rem;color:#8B949E;margin-left:auto;}
+.card{background:#1C2333;border:1px solid #21262D;border-radius:12px;padding:14px;margin-bottom:12px;}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+.kpi{background:#1C2333;border:1px solid #21262D;border-radius:10px;padding:12px 8px;text-align:center;}
+.kpi-v{font-size:1.5rem;font-weight:700;margin-bottom:2px;}
+.kpi-l{font-size:0.62rem;color:#8B949E;text-transform:uppercase;letter-spacing:0.8px;}
+.kpi-s{font-size:0.68rem;color:#8B949E;margin-top:1px;}
+.sec{background:#1C2333;border-left:4px solid #58A6FF;border-radius:6px;padding:6px 12px;font-size:0.83rem;font-weight:600;margin:10px 0 7px;}
+.banner{background:#0D1B2A;border:1px solid #2E75B6;border-radius:12px;padding:12px 18px;margin-bottom:12px;}
+.banner-title{color:#58A6FF;font-size:1.1rem;font-weight:700;}
+.banner-sub{font-size:0.77rem;color:#8B949E;margin-top:2px;}
+.pill{display:inline-block;padding:3px 12px;border-radius:20px;font-size:0.74rem;font-weight:600;margin-top:6px;}
+.phase-row{margin-bottom:9px;}
+.pbar-bg{background:#21262D;border-radius:8px;height:9px;overflow:hidden;margin:3px 0;}
+.pbar-fill{height:100%;border-radius:8px;transition:width 0.3s;}
+.pmeta{font-size:0.67rem;color:#8B949E;}
+.chart-wrap{position:relative;height:190px;margin:6px 0;}
+hr{border:none;border-top:1px solid #21262D;margin:10px 0;}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.fg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.fg4{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.fl{display:flex;flex-direction:column;gap:4px;}
+.fl label{font-size:0.76rem;color:#8B949E;}
+.fl input,.fl select,.fl textarea{background:#0F1117;border:1px solid #21262D;color:#E6EDF3;padding:8px 10px;border-radius:8px;font-size:0.83rem;outline:none;width:100%;}
+.fl input:focus,.fl select:focus,.fl textarea:focus{border-color:#58A6FF;}
+.fl textarea{resize:vertical;min-height:55px;}
+select option{background:#1C2333;}
+.btn{padding:9px 16px;border-radius:8px;border:none;cursor:pointer;font-size:0.83rem;font-weight:600;transition:all 0.2s;}
+.btn-p{background:#2E75B6;color:#fff;}.btn-p:hover{background:#58A6FF;}
+.btn-s{background:#2ECC71;color:#fff;}.btn-s:hover{background:#27ae60;}
+.btn-r{background:#E74C3C;color:#fff;font-size:0.72rem;padding:3px 7px;}
+.btn-full{width:100%;margin-top:6px;}
+.tabs{display:flex;gap:3px;border-bottom:1px solid #21262D;padding-bottom:3px;margin-bottom:12px;}
+.tb{background:none;border:none;color:#8B949E;padding:7px 12px;cursor:pointer;font-size:0.8rem;border-radius:6px 6px 0 0;}
+.tb.active{color:#58A6FF;background:#1C2333;border-bottom:2px solid #58A6FF;}
+.tp{display:none;}.tp.active{display:block;}
+.todo{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0F1117;border-radius:8px;margin-bottom:5px;}
+.todo.done .todo-txt{text-decoration:line-through;color:#8B949E;}
+.todo input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:#58A6FF;}
+.todo-txt{font-size:0.82rem;flex:1;}
+.todo-pri{font-size:0.7rem;}
+.todo-del{background:none;border:none;color:#E74C3C;cursor:pointer;font-size:0.8rem;}
+.tbl{width:100%;border-collapse:collapse;font-size:0.76rem;}
+.tbl th{background:#21262D;color:#8B949E;padding:7px;text-align:left;font-weight:600;}
+.tbl td{padding:6px 7px;border-bottom:1px solid #21262D;}
+.tbl tr:hover td{background:#1C2333;}
+.mock-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;}
+.mock-card{background:#1C2333;border:1px solid #21262D;border-radius:10px;padding:12px;text-align:center;}
+.mock-v{font-size:1.5rem;font-weight:700;}
+.mock-l{font-size:0.65rem;color:#8B949E;text-transform:uppercase;letter-spacing:0.8px;}
+.mock-s{font-size:0.7rem;margin-top:2px;}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.hslot{background:#0F1117;border:1px solid #21262D;border-radius:8px;padding:9px;cursor:pointer;}
+.hslot.filled{border-color:#2E75B6;}
+.hslot.now{border-color:#58A6FF;background:#0D1B2A;}
+.hslot-lbl{font-size:0.78rem;font-weight:600;color:#58A6FF;}
+.hslot-act{font-size:0.68rem;color:#8B949E;margin-top:2px;}
+.hdetail{display:none;margin-top:8px;border-top:1px solid #21262D;padding-top:8px;}
+.hslot.open .hdetail{display:block;}
+.pbar2{background:#21262D;border-radius:8px;height:10px;overflow:hidden;margin:4px 0;}
+.pbar2-fill{height:100%;border-radius:8px;background:#2E75B6;}
+.alert-info{background:#0D1B2A;border:1px solid #2E75B6;color:#58A6FF;padding:9px 13px;border-radius:8px;font-size:0.8rem;margin-bottom:10px;}
+.alert-ok{background:#0D2A1B;border:1px solid #2ECC71;color:#2ECC71;padding:9px 13px;border-radius:8px;font-size:0.8rem;margin-bottom:10px;}
+.gc{color:#2ECC71;}.yc{color:#F39C12;}.rc{color:#E74C3C;}.bc{color:#58A6FF;}
+.wk-row{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #21262D;font-size:0.78rem;}
+.wk-cur{color:#58A6FF;font-weight:700;}
+@media(min-width:768px){
+.sidebar{left:0;}
+.sb-overlay{display:none!important;}
+.main{margin-left:260px;}
+.topbar{display:none;}
+.kpi-grid{grid-template-columns:repeat(6,1fr);}
+.mock-grid{grid-template-columns:repeat(4,1fr);}
+.hgrid{grid-template-columns:repeat(3,1fr);}
+}
+</style>
+</head>
+<body>
+<div class="sb-overlay" id="overlay" onclick="closeSidebar()"></div>
+<div class="sidebar" id="sidebar">
+  <h2>🎓 CPA Tracker</h2>
+  <div class="sb-info" id="sb-date">Loading...</div>
+  <div id="sb-prog"></div>
+  <hr>
+  <button class="nav-btn active" id="nb-dashboard" onclick="showPage('dashboard')">📊 Dashboard</button>
+  <button class="nav-btn" id="nb-today" onclick="showPage('today')">📅 Today</button>
+  <button class="nav-btn" id="nb-hourly" onclick="showPage('hourly')">⏰ Hourly Log</button>
+  <button class="nav-btn" id="nb-todos" onclick="showPage('todos')">✅ To-Do List</button>
+  <button class="nav-btn" id="nb-progress" onclick="showPage('progress')">📈 Progress</button>
+  <button class="nav-btn" id="nb-mcqlog" onclick="showPage('mcqlog')">📝 MCQ Log</button>
+  <button class="nav-btn" id="nb-mock" onclick="showPage('mock')">🏆 Mock Scores</button>
+  <hr>
+  <div class="sb-phase" id="sb-phase">Loading phase info...</div>
+</div>
+<div class="app">
+<div class="main">
+  <div class="topbar">
+    <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+    <span class="topbar-title">🎓 CPA Tracker</span>
+    <span class="topbar-time" id="tb-time"></span>
+  </div>
+  <div id="page-dashboard"></div>
+  <div id="page-today" style="display:none"></div>
+  <div id="page-hourly" style="display:none"></div>
+  <div id="page-todos" style="display:none"></div>
+  <div id="page-progress" style="display:none"></div>
+  <div id="page-mcqlog" style="display:none"></div>
+  <div id="page-mock" style="display:none"></div>
+</div>
+</div>
+<script>
+// ─── CONSTANTS ───────────────────────────────────────────────────────────────
+const PLAN_START = new Date(2026,7,3);   // Aug 3 2026
+const PLAN_END   = new Date(2026,10,30); // Nov 30 2026
+
+const PHASES = [
+  {paper:"FAR",name:"Financial Accounting & Reporting",start:new Date(2026,7,3), end:new Date(2026,8,14), color:"#2E75B6"},
+  {paper:"REG",name:"Taxation & Business Law",         start:new Date(2026,8,15),end:new Date(2026,9,5),  color:"#70AD47"},
+  {paper:"AUD",name:"Auditing & Attestation",          start:new Date(2026,9,6), end:new Date(2026,9,26), color:"#FFB900"},
+  {paper:"BAR",name:"Business Analysis & Reporting",   start:new Date(2026,9,27),end:new Date(2026,10,15),color:"#C27CC9"},
+  {paper:"BUFFER",name:"Buffer / Final Revision",      start:new Date(2026,10,16),end:new Date(2026,10,30),color:"#F4B183"},
+];
+
+const MODULES = [
+  {paper:"FAR",start:new Date(2026,7,3), end:new Date(2026,7,9), mod:"FAR 1+2",focus:"Conceptual Framework; Inventory; Cash; AR; Allowances",tgt:30},
+  {paper:"FAR",start:new Date(2026,7,10),end:new Date(2026,7,16),mod:"FAR 2",  focus:"PPE; Depreciation; ARO; Intangibles; Impairment",tgt:40},
+  {paper:"FAR",start:new Date(2026,7,17),end:new Date(2026,7,23),mod:"FAR 3 Leases",focus:"ASC 842: ROU asset; Finance vs Operating; Sale-leaseback",tgt:40},
+  {paper:"FAR",start:new Date(2026,7,24),end:new Date(2026,7,30),mod:"FAR 3 Rev+Bonds",focus:"ASC 606 5-step; Bond premium/discount; Effective interest",tgt:40},
+  {paper:"FAR",start:new Date(2026,7,31),end:new Date(2026,8,6), mod:"FAR 3 Tax+FAR 4",focus:"ASC 740 deferred tax; Fund accounting; GASB",tgt:40},
+  {paper:"FAR",start:new Date(2026,8,7), end:new Date(2026,8,10),mod:"FAR 5/6/7",focus:"NPO; EPS; Segment reporting; Ratios; DuPont",tgt:40},
+  {paper:"FAR",start:new Date(2026,8,11),end:new Date(2026,8,14),mod:"FAR REVIEW",focus:"4-hr timed mock. Weak area blitz. Target 78%+",tgt:100},
+  {paper:"REG",start:new Date(2026,8,15),end:new Date(2026,8,19),mod:"REG 1+2",focus:"Ethics; Contracts; UCC Art.2/9; Agency; Bankruptcy",tgt:40},
+  {paper:"REG",start:new Date(2026,8,20),end:new Date(2026,8,26),mod:"REG 3+4",focus:"Federal tax; AMT; SE tax; Credits; Passive activity",tgt:40},
+  {paper:"REG",start:new Date(2026,8,27),end:new Date(2026,9,1), mod:"REG 5+6",focus:"C-Corp DRD; NOL; S-Corp; Partnership basis",tgt:40},
+  {paper:"REG",start:new Date(2026,9,2), end:new Date(2026,9,5), mod:"REG 7+REVIEW",focus:"Property transactions; Installment sales; MOCK",tgt:100},
+  {paper:"AUD",start:new Date(2026,9,6), end:new Date(2026,9,11),mod:"AUD 1+2",focus:"Independence; Audit risk; COSO; IT controls; Fraud",tgt:40},
+  {paper:"AUD",start:new Date(2026,9,12),end:new Date(2026,9,18),mod:"AUD 3+4",focus:"Sampling; Confirmations; Subsequent events; Opinions",tgt:40},
+  {paper:"AUD",start:new Date(2026,9,19),end:new Date(2026,9,26),mod:"AUD 5/6+REVIEW",focus:"SSARS; SOC reports; AUP; 4-hr timed mock",tgt:100},
+  {paper:"BAR",start:new Date(2026,9,27),end:new Date(2026,10,2),mod:"BAR 1+2",focus:"Variance analysis; CVP; ASC 815 hedges; Consolidations",tgt:40},
+  {paper:"BAR",start:new Date(2026,10,3),end:new Date(2026,10,10),mod:"BAR 3/4+REVIEW",focus:"Ratio analysis; Quality of earnings; 4-hr timed mock",tgt:100},
+  {paper:"BAR",start:new Date(2026,10,11),end:new Date(2026,10,15),mod:"BAR BUFFER",focus:"Final revision; TBS practice; Confidence build",tgt:50},
+  {paper:"BUFFER",start:new Date(2026,10,16),end:new Date(2026,10,30),mod:"BUFFER",focus:"Catch-up / Retake prep / Mock repeats",tgt:50},
+];
+
+const ACTIVITIES = ["-- Select --","📹 Video Lecture","📖 Reading/Notes","❓ MCQ Practice","🧩 TBS Practice","📝 Error Log Review","🔁 Revision","📋 Mock Exam","🧠 Flashcards","☕ Break","Other"];
+const HOURS_LIST = ["05:00","06:00","07:00","08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00","00:00","01:00","02:00"];
+
+// ─── DATA ─────────────────────────────────────────────────────────────────────
+function loadData(){
+  try{ return JSON.parse(localStorage.getItem("cpa_data")||"{}"); }
+  catch(e){ return {}; }
+}
+function saveData(d){ localStorage.setItem("cpa_data", JSON.stringify(d)); }
+function getData(){
+  const d = loadData();
+  if(!d.daily) d.daily={};
+  if(!d.todos) d.todos={};
+  if(!d.weekly_goals) d.weekly_goals={};
+  if(!d.mcq_log) d.mcq_log={};
+  if(!d.mock_scores) d.mock_scores={};
+  if(!d.hourly) d.hourly={};
+  return d;
+}
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function today(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); }
+function dk(d){ return d.toISOString().slice(0,10); }
+function wk(d){ const c=new Date(d); c.setDate(c.getDate()-c.getDay()+1); return dk(c); }
+function daysBetween(a,b){ return Math.round((b-a)/86400000); }
+function allStudyDays(){
+  const days=[]; let c=new Date(PLAN_START);
+  while(c<=PLAN_END){ days.push(new Date(c)); c.setDate(c.getDate()+1); }
+  return days;
+}
+function getPhase(d){
+  return PHASES.find(p=> d>=p.start && d<=p.end) || null;
+}
+function getModule(d){
+  return MODULES.find(m=> d>=m.start && d<=m.end) || {paper:"---",mod:"---",focus:"---",tgt:0};
+}
+function fmtDate(d){
+  return d.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+}
+function fmtDateShort(d){
+  return d.toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+}
+function fmtTime(){
+  return new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",hour12:true});
+}
+function scoreColor(s){ return s>=75?"#2ECC71":s>=65?"#F39C12":"#E74C3C"; }
+function scoreClass(s){ return s>=75?"gc":s>=65?"yc":"rc"; }
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────────────
+let currentPage = "dashboard";
+function showPage(page){
+  document.querySelectorAll("[id^='page-']").forEach(el=> el.style.display="none");
+  document.querySelectorAll(".nav-btn").forEach(b=> b.classList.remove("active"));
+  document.getElementById("page-"+page).style.display="block";
+  const nb = document.getElementById("nb-"+page);
+  if(nb) nb.classList.add("active");
+  currentPage = page;
+  closeSidebar();
+  renderPage(page);
+}
+function toggleSidebar(){
+  document.getElementById("sidebar").classList.toggle("open");
+  document.getElementById("overlay").classList.toggle("show");
+}
+function closeSidebar(){
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("overlay").classList.remove("show");
+}
+
+// ─── CHARTS REGISTRY ──────────────────────────────────────────────────────────
+const charts={};
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function mkChart(id,cfg){
+  destroyChart(id);
+  const el=document.getElementById(id);
+  if(!el) return;
+  charts[id]=new Chart(el,cfg);
+}
+
+// ─── SIDEBAR UPDATE ───────────────────────────────────────────────────────────
+function updateSidebar(){
+  const T=today(); const ph=getPhase(T); const mod=getModule(T);
+  const el=daysBetween(PLAN_START,T)+1;
+  const tot=daysBetween(PLAN_START,PLAN_END)+1;
+  const pct=Math.min(Math.max(el/tot*100,0),100);
+  document.getElementById("sb-date").innerHTML=
+    "<b>"+fmtDate(T).split(",")[0]+", "+fmtDate(T).split(",").slice(1).join(",")+"</b><br>"+
+    (T<PLAN_START?"Study starts in "+(daysBetween(T,PLAN_START))+" days":
+     T>PLAN_END?"Plan complete! 🎉":
+     "Day "+el+" of "+tot);
+  document.getElementById("sb-prog").innerHTML=
+    T>=PLAN_START&&T<=PLAN_END?
+    "<div style='background:#21262D;border-radius:8px;height:8px;overflow:hidden;margin:6px 0'><div style='height:100%;border-radius:8px;background:#2E75B6;width:"+pct.toFixed(1)+"%'></div></div>":"";
+  document.getElementById("sb-phase").innerHTML=ph?
+    "<span style='color:"+ph.color+";font-weight:700'>"+ph.paper+"</span> — "+ph.name+
+    "<br><small style='color:#8B949E'>"+mod.mod+"</small>"+
+    "<br><small style='color:#8B949E'>MCQ Target: <b>"+mod.tgt+"/day</b></small>":
+    "<span style='color:#8B949E'>No active phase</span>";
+  document.getElementById("tb-time").textContent=fmtTime();
+}
+</script>
+<script>
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function renderDashboard(){
+  const d=getData(); const T=today(); const ALL=allStudyDays();
+  const doneDays=ALL.filter(x=>( d.daily[dk(x)]||{}).hours_studied>0).length;
+  const totalMCQ=ALL.reduce((s,x)=>s+((d.daily[dk(x)]||{}).mcq_done||0),0);
+  const totalHrs=ALL.reduce((s,x)=>s+((d.daily[dk(x)]||{}).hours_studied||0),0);
+  const scores=ALL.map(x=>(d.daily[dk(x)]||{}).mcq_pct||0).filter(s=>s>0);
+  const avgSc=scores.length?+(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1):0;
+  const todayHrs=(d.daily[dk(T)]||{}).hours_studied||0;
+  const todayMCQ=(d.daily[dk(T)]||{}).mcq_done||0;
+  const el=T>=PLAN_START?daysBetween(PLAN_START,T)+1:0;
+  const tot=daysBetween(PLAN_START,PLAN_END)+1;
+  const pctDone=+(el/tot*100).toFixed(1);
+  const sc=scoreColor(avgSc);
+
+  // KPI
+  const kpis=[
+    {v:doneDays,l:"Days Studied",s:"of "+tot+" total",c:"#58A6FF"},
+    {v:totalMCQ.toLocaleString(),l:"Total MCQ",s:"lifetime",c:"#2ECC71"},
+    {v:totalHrs.toFixed(1)+"h",l:"Hours Logged",s:"total",c:"#F39C12"},
+    {v:avgSc+"%",l:"Avg MCQ Score",s:"target ≥ 75%",c:sc},
+    {v:todayHrs.toFixed(1)+"h",l:"Today Hours",s:todayMCQ+" MCQ today",c:"#9B59B6"},
+    {v:pctDone+"%",l:"Plan Elapsed",s:"Day "+el+"/"+tot,c:"#E67E22"},
+  ];
+  let kpiHtml='<div class="kpi-grid">';
+  kpis.forEach(k=>{ kpiHtml+=`<div class="kpi"><div class="kpi-v" style="color:${k.c}">${k.v}</div><div class="kpi-l">${k.l}</div><div class="kpi-s">${k.s}</div></div>`; });
+  kpiHtml+='</div>';
+
+  // Phase progress
+  let phHtml='<div class="sec">Phase Progress</div>';
+  PHASES.forEach(ph=>{
+    const days=[]; let c=new Date(ph.start);
+    while(c<=ph.end){ days.push(new Date(c)); c.setDate(c.getDate()+1); }
+    const studied=days.filter(x=>(d.daily[dk(x)]||{}).hours_studied>0).length;
+    const phMCQ=days.reduce((s,x)=>s+((d.daily[dk(x)]||{}).mcq_done||0),0);
+    const phHrs=days.reduce((s,x)=>s+((d.daily[dk(x)]||{}).hours_studied||0),0);
+    const pct=(studied/days.length*100).toFixed(0);
+    const icon=T>ph.end?"✅":T>=ph.start&&T<=ph.end?"🔵":"⬜";
+    phHtml+=`<div class="phase-row">
+      <div style="font-size:0.82rem;font-weight:600">${icon} <span style="color:${ph.color}">${ph.paper}</span> — ${ph.name}</div>
+      <div class="pbar-bg"><div class="pbar-fill" style="width:${pct}%;background:${ph.color}"></div></div>
+      <div class="pmeta">${studied}/${days.length} days &nbsp;|&nbsp; ${phMCQ} MCQ &nbsp;|&nbsp; ${phHrs.toFixed(1)}h &nbsp;|&nbsp; ${fmtDateShort(ph.start)}–${fmtDateShort(ph.end)}</div>
+    </div>`;
+  });
+
+  // Last 7 days chart data
+  const last7=[]; for(let i=6;i>=0;i--){ const x=new Date(T); x.setDate(x.getDate()-i); last7.push(x); }
+  const l7lbl=last7.map(x=>x.toLocaleDateString("en-IN",{weekday:"short",day:"numeric"}));
+  const l7hrs=last7.map(x=>(d.daily[dk(x)]||{}).hours_studied||0);
+  const l7mcq=last7.map(x=>(d.daily[dk(x)]||{}).mcq_done||0);
+
+  // Score trend
+  const scDays=ALL.filter(x=>(d.daily[dk(x)]||{}).mcq_pct>0);
+  const scLbl=scDays.map(x=>dk(x).slice(5));
+  const scVal=scDays.map(x=>(d.daily[dk(x)]||{}).mcq_pct||0);
+
+  // Weekly table
+  let wkRows=""; const wks=[];
+  let cur=new Date(PLAN_START); cur.setDate(cur.getDate()-cur.getDay()+1);
+  while(cur<=PLAN_END){
+    const wdays=[]; let ci=new Date(cur);
+    for(let i=0;i<7;i++){ const dd=new Date(ci); if(dd>=PLAN_START&&dd<=PLAN_END) wdays.push(dd); ci.setDate(ci.getDate()+1); }
+    if(wdays.length){
+      const wh=wdays.reduce((s,x)=>s+((d.daily[dk(x)]||{}).hours_studied||0),0);
+      const wm=wdays.reduce((s,x)=>s+((d.daily[dk(x)]||{}).mcq_done||0),0);
+      const wd=wdays.filter(x=>(d.daily[dk(x)]||{}).hours_studied>0).length;
+      const wsc=wdays.map(x=>(d.daily[dk(x)]||{}).mcq_pct||0).filter(s=>s>0);
+      const wa=wsc.length?+(wsc.reduce((a,b)=>a+b,0)/wsc.length).toFixed(1):0;
+      const ph=getPhase(wdays[0]);
+      const isNow=wk(T)===dk(cur);
+      const wlbl=(isNow?"👉 ":"")+cur.toLocaleDateString("en-IN",{month:"short",day:"numeric"});
+      wkRows+=`<tr class="${isNow?"wk-cur":""}">
+        <td>${wlbl}</td><td><span style="color:${ph?ph.color:"#999"}">${ph?ph.paper:"---"}</span></td>
+        <td>${wd}/${wdays.length}</td><td>${wh.toFixed(1)}</td><td>${wm}</td>
+        <td class="${wa?scoreClass(wa):""}">${wa?wa+"%":"---"}</td></tr>`;
+    }
+    cur.setDate(cur.getDate()+7);
+  }
+
+  document.getElementById("page-dashboard").innerHTML=`
+    <div class="banner"><div class="banner-title">CPA Study Dashboard</div>
+    <div class="banner-sub">${fmtDate(T)} &nbsp;|&nbsp; ${fmtTime()} IST</div></div>
+    ${kpiHtml}
+    <hr>
+    <div class="fg">
+      <div>${phHtml}</div>
+      <div>
+        <div class="sec">Last 7 Days</div>
+        <div class="chart-wrap"><canvas id="ch-last7"></canvas></div>
+        ${scDays.length?'<div class="sec">MCQ Score Trend</div><div class="chart-wrap"><canvas id="ch-score"></canvas></div>':''}
+      </div>
+    </div>
+    <div class="sec">Week-by-Week Summary</div>
+    <div style="overflow-x:auto"><table class="tbl">
+      <thead><tr><th>Week</th><th>Paper</th><th>Days</th><th>Hours</th><th>MCQ</th><th>Avg Score</th></tr></thead>
+      <tbody>${wkRows}</tbody>
+    </table></div>`;
+
+  // Draw charts
+  setTimeout(()=>{
+    mkChart("ch-last7",{type:"bar",data:{labels:l7lbl,
+      datasets:[
+        {label:"Hours",data:l7hrs,backgroundColor:"#2E75B6",yAxisID:"y"},
+        {label:"MCQ",data:l7mcq,type:"line",borderColor:"#2ECC71",backgroundColor:"#2ECC7122",pointRadius:4,yAxisID:"y2"}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{labels:{color:"#8B949E",font:{size:10}}}},
+        scales:{
+          x:{ticks:{color:"#8B949E",font:{size:10}},grid:{color:"#21262D"}},
+          y:{ticks:{color:"#58A6FF",font:{size:10}},grid:{color:"#21262D"},title:{display:true,text:"Hours",color:"#58A6FF",font:{size:10}}},
+          y2:{position:"right",ticks:{color:"#2ECC71",font:{size:10}},grid:{drawOnChartArea:false},title:{display:true,text:"MCQ",color:"#2ECC71",font:{size:10}}}
+        }}});
+    if(scDays.length) mkChart("ch-score",{type:"line",data:{labels:scLbl,
+      datasets:[{label:"Score %",data:scVal,borderColor:"#58A6FF",backgroundColor:"#58A6FF22",fill:true,pointRadius:3,tension:0.3}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{labels:{color:"#8B949E",font:{size:10}}},
+          annotation:{annotations:{line1:{type:"line",yMin:75,yMax:75,borderColor:"#2ECC71",borderDash:[5,5]}}}},
+        scales:{
+          x:{ticks:{color:"#8B949E",font:{size:9}},grid:{color:"#21262D"}},
+          y:{min:0,max:105,ticks:{color:"#8B949E"},grid:{color:"#21262D"}}}}});
+  },100);
+}
+</script>
+<script>
+// ─── TODAY PAGE ───────────────────────────────────────────────────────────────
+function renderToday(){
+  const d=getData(); const T=today(); const ph=getPhase(T); const mod=getModule(T);
+  const dkey=dk(T); const dd=(d.daily[dkey]||{});
+  const phColor=ph?ph.color:"#58A6FF";
+  const el=T>=PLAN_START?daysBetween(PLAN_START,T)+1:0;
+
+  document.getElementById("page-today").innerHTML=`
+    <div class="banner" style="border-color:${phColor}">
+      <div class="banner-title" style="color:${phColor}">Today — ${fmtDate(T)}</div>
+      <div class="banner-sub">${fmtTime()} IST &nbsp;|&nbsp; Day ${el} of 120</div>
+      ${ph?`<span class="pill" style="background:${phColor}22;color:${phColor};border:1px solid ${phColor}">${ph.paper}</span>`:""}
+    </div>
+    <div class="card" style="margin-bottom:10px">
+      <b>Module:</b> <code style="background:#0F1117;padding:2px 7px;border-radius:5px">${mod.mod}</code>
+      &nbsp;&nbsp;<b>MCQ Target:</b> <code style="background:#0F1117;padding:2px 7px;border-radius:5px">${mod.tgt}/day</code>
+      <div style="margin-top:6px;font-size:0.8rem;color:#8B949E">${mod.focus}</div>
+    </div>
+    <div class="fg">
+      <div class="card">
+        <div class="sec" style="margin-top:0">Log Today</div>
+        <div class="fl"><label>Hours Studied</label>
+          <input type="number" id="t-hrs" min="0" max="16" step="0.5" value="${dd.hours_studied||0}"></div>
+        <div class="fl" style="margin-top:8px"><label>MCQ Done</label>
+          <input type="number" id="t-mcq" min="0" max="300" step="5" value="${dd.mcq_done||0}"></div>
+        <div class="fl" style="margin-top:8px"><label>MCQ % Correct</label>
+          <input type="number" id="t-pct" min="0" max="100" step="1" value="${dd.mcq_pct||0}"></div>
+        <div class="fl" style="margin-top:8px"><label>TBS Done</label>
+          <input type="number" id="t-tbs" min="0" max="20" step="1" value="${dd.tbs_done||0}"></div>
+        <div class="fl" style="margin-top:8px"><label>Topics Covered</label>
+          <textarea id="t-topics">${dd.topics_covered||""}</textarea></div>
+        <div class="fl" style="margin-top:8px"><label>Notes / Error Log</label>
+          <textarea id="t-notes">${dd.notes||""}</textarea></div>
+        <button class="btn btn-p btn-full" style="margin-top:10px" onclick="saveTodayEntry()">💾 Save Entry</button>
+        <div id="today-msg" style="margin-top:8px;font-size:0.8rem;color:#2ECC71"></div>
+      </div>
+      <div class="card">
+        <div class="sec" style="margin-top:0">Stats</div>
+        ${buildTodayStats(dd,mod.tgt)}
+      </div>
+    </div>`;
+}
+
+function buildTodayStats(dd,tgt){
+  const hrs=dd.hours_studied||0; const mcq=dd.mcq_done||0;
+  const pct=dd.mcq_pct||0; const tbs=dd.tbs_done||0;
+  const sc=scoreColor(pct);
+  const pmcq=tgt?Math.min(mcq/tgt,1)*100:0;
+  const phrs=Math.min(hrs/5,1)*100;
+  const flag=pct>=75?"🟢":pct>=65?"🟡":"🔴";
+  return `
+    <div class="fg" style="margin-bottom:10px">
+      <div class="kpi"><div class="kpi-v" style="color:#58A6FF">${hrs.toFixed(1)}h</div><div class="kpi-l">Hours</div><div class="kpi-s">${(hrs-5).toFixed(1)} vs 5h</div></div>
+      <div class="kpi"><div class="kpi-v" style="color:#2ECC71">${mcq}</div><div class="kpi-l">MCQ Done</div><div class="kpi-s">${tgt?mcq-tgt+" vs target":""}</div></div>
+    </div>
+    <div class="fg" style="margin-bottom:10px">
+      <div class="kpi"><div class="kpi-v" style="color:${sc}">${flag} ${pct}%</div><div class="kpi-l">MCQ Score</div></div>
+      <div class="kpi"><div class="kpi-v" style="color:#9B59B6">${tbs}</div><div class="kpi-l">TBS Done</div></div>
+    </div>
+    <div style="font-size:0.78rem;color:#8B949E;margin-bottom:4px">MCQ Progress (${mcq}/${tgt}):</div>
+    <div class="pbar2"><div class="pbar2-fill" style="width:${pmcq.toFixed(0)}%;background:#2ECC71"></div></div>
+    <div style="font-size:0.78rem;color:#8B949E;margin:8px 0 4px">Hours Progress (${hrs.toFixed(1)}/5.0):</div>
+    <div class="pbar2"><div class="pbar2-fill" style="width:${phrs.toFixed(0)}%;background:#58A6FF"></div></div>
+    ${dd.notes?`<div style="margin-top:10px;font-size:0.78rem;color:#8B949E"><b>Notes:</b><br>${dd.notes}</div>`:""}`;
+}
+
+function saveTodayEntry(){
+  const d=getData(); const T=today(); const dkey=dk(T);
+  if(!d.daily[dkey]) d.daily[dkey]={};
+  const mod=getModule(T); const ph=getPhase(T);
+  d.daily[dkey].hours_studied=+document.getElementById("t-hrs").value||0;
+  d.daily[dkey].mcq_done=+document.getElementById("t-mcq").value||0;
+  d.daily[dkey].mcq_pct=+document.getElementById("t-pct").value||0;
+  d.daily[dkey].tbs_done=+document.getElementById("t-tbs").value||0;
+  d.daily[dkey].topics_covered=document.getElementById("t-topics").value;
+  d.daily[dkey].notes=document.getElementById("t-notes").value;
+  d.daily[dkey].module=mod.mod;
+  d.daily[dkey].paper=ph?ph.paper:"---";
+  saveData(d);
+  document.getElementById("today-msg").textContent="✅ Saved!";
+  setTimeout(()=>{ document.getElementById("today-msg").textContent=""; },2000);
+}
+
+// ─── HOURLY PAGE ──────────────────────────────────────────────────────────────
+let hourlyDate = null;
+function renderHourly(){
+  if(!hourlyDate) hourlyDate=today();
+  const d=getData(); const T=today();
+  const dkey=dk(hourlyDate);
+  const hourly=(d.hourly&&d.hourly[dkey])||{};
+  const curHr=new Date().toLocaleTimeString("en-IN",{hour:"2-digit",hour12:false}).padStart(2,"0")+":00";
+
+  let slots="";
+  HOURS_LIST.forEach(hr=>{
+    const ex=hourly[hr]||{};
+    const filled=ex.activity&&ex.activity!=="-- Select --";
+    const isCur=hourlyDate.getTime()===T.getTime()&&hr===curHr;
+    const actSel=ACTIVITIES.map(a=>`<option value="${a}" ${ex.activity===a?"selected":""}>${a}</option>`).join("");
+    slots+=`<div class="hslot ${filled?"filled":""} ${isCur?"now":""}" id="hslot-${hr}" onclick="toggleHSlot('${hr}')">
+      <div class="hslot-lbl">${isCur?"🔴 NOW ":""}${hr}${filled?" ✅":""}</div>
+      <div class="hslot-act">${filled?ex.activity+(ex.detail?" — "+ex.detail:""):"tap to log"}</div>
+      <div class="hdetail" onclick="event.stopPropagation()">
+        <div class="fl"><label>Activity</label><select id="ha-${hr}">${actSel}</select></div>
+        <div class="fl" style="margin-top:6px"><label>Topic/Detail</label>
+          <input type="text" id="hd-${hr}" value="${ex.detail||""}" placeholder="e.g. ASC 842 ROU calc"></div>
+        <div class="fl" style="margin-top:6px"><label>MCQ this hour</label>
+          <input type="number" id="hm-${hr}" min="0" max="80" step="5" value="${ex.mcq||0}"></div>
+        <button class="btn btn-p btn-sm" style="margin-top:6px;width:100%" onclick="saveHSlot('${hr}','${dkey}')">Save</button>
+        <div id="hslot-msg-${hr}" style="font-size:0.72rem;color:#2ECC71;margin-top:4px"></div>
+      </div>
+    </div>`;
+  });
+
+  // Summary table
+  const filled=Object.entries(hourly).filter(([h,v])=>v.activity&&v.activity!=="-- Select --");
+  let sumTable="";
+  if(filled.length){
+    sumTable=`<div class="sec">Summary — ${hourlyDate.toLocaleDateString("en-IN",{day:"numeric",month:"short"})}</div>
+    <div style="overflow-x:auto"><table class="tbl">
+    <thead><tr><th>Hour</th><th>Activity</th><th>Topic</th><th>MCQ</th></tr></thead><tbody>`;
+    filled.sort((a,b)=>a[0]<b[0]?-1:1).forEach(([h,v])=>{
+      sumTable+=`<tr><td>${h}</td><td>${v.activity}</td><td>${v.detail||""}</td><td>${v.mcq||0}</td></tr>`;
+    });
+    const totMCQ=filled.reduce((s,[,v])=>s+(v.mcq||0),0);
+    sumTable+=`</tbody></table><div style="font-size:0.8rem;color:#8B949E;margin-top:6px">Total MCQ from hourly: <b>${totMCQ}</b></div></div>`;
+  }
+
+  document.getElementById("page-hourly").innerHTML=`
+    <div class="sec" style="margin-top:0">⏰ Hourly Activity Tracker</div>
+    <div class="card">
+      <div class="fl"><label>Date</label>
+        <input type="date" id="hourly-date" value="${dkey}" onchange="changeHourlyDate(this.value)"
+          min="2026-07-01" max="2026-12-31" style="max-width:200px"></div>
+    </div>
+    <div class="hgrid">${slots}</div>
+    ${sumTable}`;
+}
+
+function toggleHSlot(hr){
+  const el=document.getElementById("hslot-"+hr);
+  el.classList.toggle("open");
+}
+function saveHSlot(hr,dkey){
+  const d=getData();
+  if(!d.hourly) d.hourly={};
+  if(!d.hourly[dkey]) d.hourly[dkey]={};
+  const act=document.getElementById("ha-"+hr).value;
+  const det=document.getElementById("hd-"+hr).value;
+  const mcq=+document.getElementById("hm-"+hr).value||0;
+  if(act==="-- Select --"&&!det&&!mcq) return;
+  d.hourly[dkey][hr]={activity:act,detail:det,mcq:mcq};
+  saveData(d);
+  document.getElementById("hslot-msg-"+hr).textContent="✅ Saved!";
+  setTimeout(()=>renderHourly(),600);
+}
+function changeHourlyDate(val){
+  const parts=val.split("-"); hourlyDate=new Date(+parts[0],+parts[1]-1,+parts[2]);
+  renderHourly();
+}
+</script>
+<script>
+// ─── TODOS PAGE ───────────────────────────────────────────────────────────────
+let todoTab="day";
+function renderTodos(){
+  const T=today(); const dkey=dk(T); const wkey=wk(T);
+  const d=getData();
+
+  // Auto-populate today if empty
+  if(!d.todos[dkey]||d.todos[dkey].length===0){
+    const ph=getPhase(T); const mod=getModule(T);
+    if(ph){
+      d.todos[dkey]=[
+        {task:"Watch "+mod.mod+" lecture (Farhat/Becker)",priority:"🔴 High",done:false,added:"auto"},
+        {task:"Complete "+mod.tgt+" MCQ — "+ph.paper,priority:"🔴 High",done:false,added:"auto"},
+        {task:"Review yesterday error log",priority:"🟡 Medium",done:false,added:"auto"},
+        {task:"Do 1 TBS simulation",priority:"🟡 Medium",done:false,added:"auto"},
+        {task:"Update hourly tracker + daily log",priority:"🟢 Low",done:false,added:"auto"},
+      ];
+      saveData(d);
+    }
+  }
+
+  const todos=d.todos[dkey]||[];
+  const done=todos.filter(t=>t.done).length;
+  let todayHtml=`
+    <div style="margin-bottom:10px">
+      <b>${T.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}</b>
+    </div>
+    <div class="card" style="margin-bottom:10px">
+      <div class="fg" style="gap:8px;margin-bottom:8px">
+        <div class="fl"><label>New Task</label><input type="text" id="todo-new" placeholder="e.g. Complete 40 FAR MCQ..."></div>
+        <div class="fl"><label>Priority</label>
+          <select id="todo-pri"><option>🔴 High</option><option selected>🟡 Medium</option><option>🟢 Low</option></select></div>
+      </div>
+      <button class="btn btn-p" onclick="addTodo()">+ Add Task</button>
+    </div>
+    <div id="todo-list">`;
+  todos.forEach((t,i)=>{
+    todayHtml+=`<div class="todo ${t.done?"done":""}">
+      <input type="checkbox" ${t.done?"checked":""} onchange="toggleTodo(${i})">
+      <span class="todo-txt">${t.priority} ${t.task}</span>
+      <button class="todo-del" onclick="delTodo(${i})">🗑</button>
+    </div>`;
+  });
+  todayHtml+=`</div>`;
+  if(todos.length){
+    const pct=+(done/todos.length*100).toFixed(0);
+    todayHtml+=`<div class="pbar2" style="margin-top:8px"><div class="pbar2-fill" style="width:${pct}%;background:#2ECC71"></div></div>
+    <div style="font-size:0.75rem;color:#8B949E;margin-top:4px">${done}/${todos.length} tasks complete</div>`;
+  }
+
+  // Weekly goals
+  const wg=d.weekly_goals[wkey]||[];
+  const wgDone=wg.filter(g=>g.done).length;
+  let weekHtml=`
+    <div class="card" style="margin-bottom:10px">
+      <div class="fl"><label>Weekly Goal</label><input type="text" id="wg-new" placeholder="e.g. Finish FAR Module 3, score 75%+"></div>
+      <button class="btn btn-p" style="margin-top:8px" onclick="addWeeklyGoal()">+ Add Goal</button>
+    </div>
+    <div id="wg-list">`;
+  wg.forEach((g,i)=>{
+    weekHtml+=`<div class="todo ${g.done?"done":""}">
+      <input type="checkbox" ${g.done?"checked":""} onchange="toggleWG(${i})">
+      <span class="todo-txt">${g.goal}</span>
+      <button class="todo-del" onclick="delWG(${i})">🗑</button>
+    </div>`;
+  });
+  weekHtml+=`</div>`;
+  if(wg.length){
+    const wpct=+(wgDone/wg.length*100).toFixed(0);
+    weekHtml+=`<div class="pbar2" style="margin-top:8px"><div class="pbar2-fill" style="width:${wpct}%;background:#2E75B6"></div></div>
+    <div style="font-size:0.75rem;color:#8B949E;margin-top:4px">${wgDone}/${wg.length} goals complete</div>`;
+  }
+
+  // History
+  let histRows=""; let count=0;
+  for(let i=0;i<30&&count<50;i++){
+    const hd=new Date(T); hd.setDate(hd.getDate()-i);
+    const htodos=(d.todos[dk(hd)]||[]).filter(t=>t.done);
+    htodos.forEach(t=>{
+      histRows+=`<tr><td>${hd.toLocaleDateString("en-IN",{day:"numeric",month:"short"})}</td><td>${t.task}</td><td>${t.priority}</td></tr>`;
+      count++;
+    });
+  }
+  const histHtml=histRows?`<div style="overflow-x:auto"><table class="tbl">
+    <thead><tr><th>Date</th><th>Task</th><th>Priority</th></tr></thead>
+    <tbody>${histRows}</tbody></table></div>`:
+    `<div class="alert-info">No completed tasks yet.</div>`;
+
+  document.getElementById("page-todos").innerHTML=`
+    <div class="sec" style="margin-top:0">✅ To-Do List</div>
+    <div class="tabs">
+      <button class="tb ${todoTab==="day"?"active":""}" onclick="switchTodoTab('day')">📌 Today</button>
+      <button class="tb ${todoTab==="week"?"active":""}" onclick="switchTodoTab('week')">📋 This Week</button>
+      <button class="tb ${todoTab==="hist"?"active":""}" onclick="switchTodoTab('hist')">✔️ History</button>
+    </div>
+    <div class="tp ${todoTab==="day"?"active":""}" id="tt-day">${todayHtml}</div>
+    <div class="tp ${todoTab==="week"?"active":""}" id="tt-week">${weekHtml}</div>
+    <div class="tp ${todoTab==="hist"?"active":""}" id="tt-hist">${histHtml}</div>`;
+}
+
+function switchTodoTab(t){ todoTab=t; renderTodos(); }
+
+function addTodo(){
+  const txt=document.getElementById("todo-new").value.trim();
+  if(!txt) return;
+  const pri=document.getElementById("todo-pri").value;
+  const d=getData(); const dkey=dk(today());
+  if(!d.todos[dkey]) d.todos[dkey]=[];
+  d.todos[dkey].push({task:txt,priority:pri,done:false,added:fmtTime()});
+  saveData(d); renderTodos();
+}
+function toggleTodo(i){
+  const d=getData(); const dkey=dk(today());
+  d.todos[dkey][i].done=!d.todos[dkey][i].done;
+  saveData(d); renderTodos();
+}
+function delTodo(i){
+  const d=getData(); const dkey=dk(today());
+  d.todos[dkey].splice(i,1); saveData(d); renderTodos();
+}
+function addWeeklyGoal(){
+  const txt=document.getElementById("wg-new").value.trim();
+  if(!txt) return;
+  const d=getData(); const wkey=wk(today());
+  if(!d.weekly_goals[wkey]) d.weekly_goals[wkey]=[];
+  d.weekly_goals[wkey].push({goal:txt,done:false});
+  saveData(d); renderTodos();
+}
+function toggleWG(i){
+  const d=getData(); const wkey=wk(today());
+  d.weekly_goals[wkey][i].done=!d.weekly_goals[wkey][i].done;
+  saveData(d); renderTodos();
+}
+function delWG(i){
+  const d=getData(); const wkey=wk(today());
+  d.weekly_goals[wkey].splice(i,1); saveData(d); renderTodos();
+}
+</script>
+<script>
+// ─── PROGRESS PAGE ────────────────────────────────────────────────────────────
+function renderProgress(){
+  const d=getData(); const ALL=allStudyDays();
+  const rows=ALL.map(x=>{
+    const dd=d.daily[dk(x)]||{}; const ph=getPhase(x);
+    return {date:x,paper:ph?ph.paper:"---",color:ph?ph.color:"#999",
+      hours:dd.hours_studied||0,mcq:dd.mcq_done||0,score:dd.mcq_pct||0,tbs:dd.tbs_done||0};
+  });
+  const lbls=rows.map(r=>r.date.toLocaleDateString("en-IN",{month:"short",day:"numeric"}));
+  const hrs=rows.map(r=>r.hours);
+  const mcqs=rows.map(r=>r.mcq);
+  const bgHrs=rows.map(r=>r.color+"CC");
+  const bgMCQ=rows.map(r=>r.color+"CC");
+
+  // Score trend
+  const scRows=rows.filter(r=>r.score>0);
+  const scLbls=scRows.map(r=>r.date.toLocaleDateString("en-IN",{month:"short",day:"numeric"}));
+  const scVals=scRows.map(r=>r.score);
+
+  // Cumulative MCQ
+  let cum=0; const cumVals=[];
+  rows.forEach(r=>{ if(r.mcq>0){ cum+=r.mcq; cumVals.push({x:r.date.toLocaleDateString("en-IN",{month:"short",day:"numeric"}),y:cum}); }});
+
+  // Hours by paper
+  const phTotals={}; PHASES.forEach(p=>phTotals[p.paper]=0);
+  rows.forEach(r=>{ if(phTotals[r.paper]!==undefined) phTotals[r.paper]+=r.hours; });
+
+  document.getElementById("page-progress").innerHTML=`
+    <div class="sec" style="margin-top:0">📈 Study Progress Analysis</div>
+    <div class="fg">
+      <div class="card">
+        <div class="sec" style="margin-top:0">Daily Hours</div>
+        <div class="chart-wrap"><canvas id="ch-hrs"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="sec" style="margin-top:0">Daily MCQ</div>
+        <div class="chart-wrap"><canvas id="ch-mcq"></canvas></div>
+      </div>
+    </div>
+    <div class="fg">
+      <div class="card">
+        <div class="sec" style="margin-top:0">Hours by Paper</div>
+        <div class="chart-wrap"><canvas id="ch-pie"></canvas></div>
+      </div>
+      <div class="card">
+        ${scRows.length?'<div class="sec" style="margin-top:0">MCQ Score Trend</div><div class="chart-wrap"><canvas id="ch-sc2"></canvas></div>':
+        '<div class="alert-info">Log MCQ scores to see trend.</div>'}
+      </div>
+    </div>
+    ${cumVals.length?`<div class="card"><div class="sec" style="margin-top:0">Cumulative MCQ</div>
+    <div class="chart-wrap"><canvas id="ch-cum"></canvas></div></div>`:""}`;
+
+  setTimeout(()=>{
+    const baseOpts={responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:"#8B949E",font:{size:8},maxRotation:45},grid:{color:"#21262D"},display:false},
+        y:{ticks:{color:"#8B949E",font:{size:9}},grid:{color:"#21262D"}}
+      }};
+    mkChart("ch-hrs",{type:"bar",data:{labels:lbls,datasets:[{label:"Hours",data:hrs,backgroundColor:bgHrs}]},
+      options:{...baseOpts,plugins:{legend:{display:false},tooltip:{callbacks:{title:i=>[lbls[i[0].dataIndex]]}}}}});
+    mkChart("ch-mcq",{type:"bar",data:{labels:lbls,datasets:[{label:"MCQ",data:mcqs,backgroundColor:bgMCQ}]},
+      options:{...baseOpts}});
+    mkChart("ch-pie",{type:"doughnut",
+      data:{labels:PHASES.map(p=>p.paper),
+        datasets:[{data:PHASES.map(p=>phTotals[p.paper]),backgroundColor:PHASES.map(p=>p.color)}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{labels:{color:"#8B949E",font:{size:10}}}}}});
+    if(scRows.length) mkChart("ch-sc2",{type:"line",
+      data:{labels:scLbls,datasets:[{label:"Score %",data:scVals,borderColor:"#58A6FF",
+        backgroundColor:"#58A6FF22",fill:true,pointRadius:3,tension:0.3}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{x:{ticks:{color:"#8B949E",font:{size:8}},grid:{color:"#21262D"}},
+          y:{min:0,max:105,ticks:{color:"#8B949E"},grid:{color:"#21262D"}}}}});
+    if(cumVals.length) mkChart("ch-cum",{type:"line",
+      data:{labels:cumVals.map(v=>v.x),datasets:[{label:"Cumulative MCQ",data:cumVals.map(v=>v.y),
+        borderColor:"#2ECC71",backgroundColor:"#2ECC7122",fill:true,pointRadius:2,tension:0.3}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{x:{ticks:{color:"#8B949E",font:{size:8}},grid:{color:"#21262D"}},
+          y:{ticks:{color:"#8B949E"},grid:{color:"#21262D"}}}}});
+  },100);
+}
+
+// ─── MCQ LOG PAGE ─────────────────────────────────────────────────────────────
+function renderMCQLog(){
+  const d=getData(); const T=today();
+  let allE=[];
+  Object.entries(d.mcq_log||{}).sort((a,b)=>b[0]<a[0]?-1:1).forEach(([date,entries])=>{
+    entries.forEach(e=>allE.push({date,paper:e.paper||"",module:e.module||"",
+      mcq:e.mcq_done||0,pct:e.pct||0,time:e.time_mins||0,weak:e.weak||""}));
+  });
+  const totMCQ=allE.reduce((s,e)=>s+e.mcq,0);
+  const avgPct=allE.length?+(allE.reduce((s,e)=>s+e.pct,0)/allE.length).toFixed(1):0;
+
+  let rows=allE.map(e=>`<tr>
+    <td>${e.date}</td>
+    <td><span style="color:${PHASES.find(p=>p.paper===e.paper)?.color||"#999"}">${e.paper}</span></td>
+    <td>${e.module}</td><td>${e.mcq}</td>
+    <td class="${scoreClass(e.pct)}">${e.pct}%</td>
+    <td>${e.time}m</td><td style="max-width:120px;overflow:hidden;text-overflow:ellipsis">${e.weak}</td>
+  </tr>`).join("");
+
+  document.getElementById("page-mcqlog").innerHTML=`
+    <div class="sec" style="margin-top:0">📝 MCQ Session Log</div>
+    <div class="card">
+      <div class="sec" style="margin-top:0">Log a Session</div>
+      <div class="fg3">
+        <div class="fl"><label>Date</label><input type="date" id="ml-date" value="${dk(T)}" min="2026-07-01" max="2026-12-31"></div>
+        <div class="fl"><label>Paper</label><select id="ml-paper"><option>FAR</option><option>REG</option><option>AUD</option><option>BAR</option></select></div>
+        <div class="fl"><label>Module/Topic</label><input type="text" id="ml-mod" placeholder="e.g. ASC 842"></div>
+      </div>
+      <div class="fg3" style="margin-top:8px">
+        <div class="fl"><label>MCQ Done</label><input type="number" id="ml-done" min="0" max="200" step="5" value="0"></div>
+        <div class="fl"><label>% Correct</label><input type="number" id="ml-pct" min="0" max="100" step="1" value="0"></div>
+        <div class="fl"><label>Time (mins)</label><input type="number" id="ml-time" min="0" max="300" step="10" value="0"></div>
+      </div>
+      <div class="fl" style="margin-top:8px"><label>Weak Topics</label>
+        <input type="text" id="ml-weak" placeholder="e.g. Operating lease ROU calc"></div>
+      <button class="btn btn-p btn-full" style="margin-top:10px" onclick="saveMCQSession()">💾 Save Session</button>
+      <div id="ml-msg" style="font-size:0.8rem;color:#2ECC71;margin-top:6px"></div>
+    </div>
+    ${allE.length?`
+      <div class="sec">All Sessions — Total: ${totMCQ.toLocaleString()} MCQ | Avg: <span class="${scoreClass(avgPct)}">${avgPct}%</span></div>
+      <div style="overflow-x:auto"><table class="tbl">
+        <thead><tr><th>Date</th><th>Paper</th><th>Module</th><th>MCQ</th><th>Score</th><th>Time</th><th>Weak Topics</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`:
+      '<div class="alert-info">No sessions logged yet.</div>'}`;
+}
+
+function saveMCQSession(){
+  const d=getData();
+  const dateVal=document.getElementById("ml-date").value;
+  const paper=document.getElementById("ml-paper").value;
+  const mod=document.getElementById("ml-mod").value;
+  const done=+document.getElementById("ml-done").value||0;
+  const pct=+document.getElementById("ml-pct").value||0;
+  const time=+document.getElementById("ml-time").value||0;
+  const weak=document.getElementById("ml-weak").value;
+  if(!d.mcq_log) d.mcq_log={};
+  if(!d.mcq_log[dateVal]) d.mcq_log[dateVal]=[];
+  d.mcq_log[dateVal].push({paper,module:mod,mcq_done:done,pct,time_mins:time,weak,logged_at:fmtTime()});
+  if(!d.daily[dateVal]) d.daily[dateVal]={};
+  const ep=d.daily[dateVal].mcq_pct||0;
+  d.daily[dateVal].mcq_done=(d.daily[dateVal].mcq_done||0)+done;
+  d.daily[dateVal].mcq_pct=ep?+((ep+pct)/2).toFixed(1):pct;
+  saveData(d);
+  document.getElementById("ml-msg").textContent="✅ Saved!";
+  setTimeout(()=>renderMCQLog(),600);
+}
+</script>
+<script>
+// ─── MOCK SCORES PAGE ─────────────────────────────────────────────────────────
+function renderMock(){
+  const d=getData(); const T=today();
+  const ms=d.mock_scores||{};
+  const allMock=Object.values(ms);
+  const papers=["FAR","REG","AUD","BAR"];
+
+  // Best per paper
+  const best={FAR:0,REG:0,AUD:0,BAR:0};
+  allMock.forEach(m=>{ if(best[m.paper]!==undefined) best[m.paper]=Math.max(best[m.paper],m.score); });
+
+  let mockCards=`<div class="mock-grid">`;
+  papers.forEach(p=>{
+    const sc=best[p]; const c=scoreColor(sc);
+    const sub=sc>=75?"Pass Zone ✅":sc>=65?"Close 🟡":"Not yet ❌";
+    const ph=PHASES.find(x=>x.paper===p);
+    mockCards+=`<div class="mock-card" style="border-color:${ph?ph.color:"#21262D"}">
+      <div class="mock-v" style="color:${c}">${sc?sc+"%":"---"}</div>
+      <div class="mock-l">${p} Best</div>
+      <div class="mock-s" style="color:${c}">${sc?sub:"No data"}</div>
+    </div>`;
+  });
+  mockCards+=`</div>`;
+
+  // Table
+  let trows=allMock.map(m=>`<tr>
+    <td><span style="color:${PHASES.find(p=>p.paper===m.paper)?.color||"#999"}">${m.paper}</span></td>
+    <td>${m.attempt}</td><td>${m.date}</td>
+    <td class="${scoreClass(m.score)}">${m.score}%</td>
+    <td>${m.hours||0}h</td><td>${m.notes||""}</td>
+  </tr>`).join("");
+
+  // Radar chart data
+  const radarVals=papers.map(p=>best[p]);
+
+  document.getElementById("page-mock").innerHTML=`
+    <div class="sec" style="margin-top:0">🏆 Mock Exam Results</div>
+    <div class="card">
+      <div class="sec" style="margin-top:0">Log a Result</div>
+      <div class="fg3">
+        <div class="fl"><label>Paper</label><select id="mk-paper"><option>FAR</option><option>REG</option><option>AUD</option><option>BAR</option></select></div>
+        <div class="fl"><label>Attempt</label><select id="mk-att"><option>Mock 1</option><option>Mock 2</option><option>Mock 3</option><option>Official Exam</option></select></div>
+        <div class="fl"><label>Date</label><input type="date" id="mk-date" value="${dk(T)}" min="2026-07-01" max="2027-12-31"></div>
+      </div>
+      <div class="fg3" style="margin-top:8px">
+        <div class="fl"><label>Score (%)</label><input type="number" id="mk-score" min="0" max="100" step="1" value="0"></div>
+        <div class="fl"><label>Duration (hrs)</label><input type="number" id="mk-hrs" min="0" max="6" step="0.5" value="4"></div>
+        <div class="fl"><label>Weak Areas</label><input type="text" id="mk-notes" placeholder="e.g. Leases, Fund accounting"></div>
+      </div>
+      <button class="btn btn-p btn-full" style="margin-top:10px" onclick="saveMockResult()">💾 Save Result</button>
+      <div id="mk-msg" style="font-size:0.8rem;color:#2ECC71;margin-top:6px"></div>
+    </div>
+    ${allMock.length?`
+      ${mockCards}
+      <div style="overflow-x:auto"><table class="tbl">
+        <thead><tr><th>Paper</th><th>Attempt</th><th>Date</th><th>Score</th><th>Dur</th><th>Weak Areas</th></tr></thead>
+        <tbody>${trows}</tbody>
+      </table></div>
+      <div class="card" style="margin-top:12px">
+        <div class="sec" style="margin-top:0">Score Radar</div>
+        <div class="chart-wrap" style="height:250px"><canvas id="ch-radar"></canvas></div>
+      </div>`:
+      '<div class="alert-info">No mock results yet. First mock: FAR Review Mock — Sep 11, 2026</div>'}`;
+
+  if(allMock.length){
+    setTimeout(()=>{
+      mkChart("ch-radar",{type:"radar",
+        data:{labels:papers,datasets:[
+          {label:"Your Score",data:radarVals,borderColor:"#58A6FF",backgroundColor:"#58A6FF22",
+            pointBackgroundColor:"#58A6FF",borderWidth:2},
+          {label:"Pass Line 75",data:[75,75,75,75],borderColor:"#2ECC71",
+            backgroundColor:"transparent",borderDash:[5,5],borderWidth:1,pointRadius:0}
+        ]},
+        options:{responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{labels:{color:"#8B949E",font:{size:10}}}},
+          scales:{r:{min:0,max:100,ticks:{color:"#8B949E",backdropColor:"transparent",font:{size:9}},
+            grid:{color:"#21262D"},pointLabels:{color:"#E6EDF3",font:{size:11}}}}}});
+    },100);
+  }
+}
+
+function saveMockResult(){
+  const d=getData();
+  const paper=document.getElementById("mk-paper").value;
+  const att=document.getElementById("mk-att").value;
+  const date=document.getElementById("mk-date").value;
+  const score=+document.getElementById("mk-score").value||0;
+  const hrs=+document.getElementById("mk-hrs").value||0;
+  const notes=document.getElementById("mk-notes").value;
+  if(!d.mock_scores) d.mock_scores={};
+  d.mock_scores[paper+"_"+att]={paper,attempt:att,date,score,hours:hrs,notes};
+  saveData(d);
+  document.getElementById("mk-msg").textContent="✅ Saved!";
+  setTimeout(()=>renderMock(),600);
+}
+
+// ─── RENDER ROUTER ────────────────────────────────────────────────────────────
+function renderPage(page){
+  if(page==="dashboard") renderDashboard();
+  else if(page==="today") renderToday();
+  else if(page==="hourly") renderHourly();
+  else if(page==="todos") renderTodos();
+  else if(page==="progress") renderProgress();
+  else if(page==="mcqlog") renderMCQLog();
+  else if(page==="mock") renderMock();
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init(){
+  updateSidebar();
+  renderDashboard();
+  // Update clock every minute
+  setInterval(()=>{
+    document.getElementById("tb-time").textContent=fmtTime();
+    updateSidebar();
+  }, 60000);
+}
+
+window.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
